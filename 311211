@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 全球首都查詢系統</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #f4f7f6; 
+            color: #333; 
+            margin: 0; 
+            padding: 20px; 
+        }
+        h1 { 
+            text-align: center; 
+            color: #2c3e50; 
+        }
+        .search-container { 
+            text-align: center; 
+            margin-bottom: 30px; 
+        }
+        input[type="text"] { 
+            padding: 12px; 
+            width: 80%; 
+            max-width: 400px; 
+            border: 2px solid #bdc3c7; 
+            border-radius: 8px; 
+            font-size: 16px; 
+            transition: 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #3498db;
+            outline: none;
+        }
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); 
+            gap: 20px; 
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .card { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 10px; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); 
+            transition: transform 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+        }
+        .card h3 { 
+            margin: 0 0 15px 0; 
+            color: #2980b9; 
+            font-size: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .card p { 
+            margin: 8px 0; 
+            font-size: 15px; 
+            color: #555; 
+        }
+        .loading {
+            text-align: center;
+            grid-column: 1 / -1;
+            font-size: 18px;
+            color: #7f8c8d;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🌍 全球首都查詢系統</h1>
+    
+    <div class="search-container">
+        <input type="text" id="searchInput" placeholder="請輸入國家名稱或首都 (支援中英文)..." onkeyup="filterData()">
+    </div>
+
+    <div class="grid" id="capitalsGrid">
+        <p class="loading">資料努力載入中，請稍候...</p>
+    </div>
+
+    <script>
+        let countriesData = [];
+
+        // 使用 fetch 從 REST Countries API 獲取全球國家資料
+        fetch('https://restcountries.com/v3.1/all')
+            .then(response => response.json())
+            .then(data => {
+                countriesData = data;
+                displayData(countriesData);
+            })
+            .catch(error => {
+                document.getElementById('capitalsGrid').innerHTML = '<p class="loading" style="color:#e74c3c;">資料載入失敗，請確認網路連線。</p>';
+            });
+
+        // 將資料渲染到畫面上
+        function displayData(data) {
+            const grid = document.getElementById('capitalsGrid');
+            grid.innerHTML = '';
+            
+            // 按照英文國名進行字母排序
+            data.sort((a, b) => {
+                const nameA = a.name.common.toUpperCase();
+                const nameB = b.name.common.toUpperCase();
+                if (nameA < nameB) return -1;
+                if (nameA > nameB) return 1;
+                return 0;
+            });
+
+            data.forEach(country => {
+                // 如果該國家沒有首都資料，則略過不顯示
+                if(!country.capital) return;
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                
+                // 優先使用中文翻譯名稱，若無則顯示英文
+                const countryNameZh = country.translations.zho ? country.translations.zho.common : country.name.common;
+                const capitalName = country.capital[0];
+                const flag = country.flag || '🏳️';
+
+                card.innerHTML = `
+                    <h3>${flag} ${countryNameZh}</h3>
+                    <p><strong>英文名稱：</strong>${country.name.common}</p>
+                    <p><strong>首都：</strong>${capitalName}</p>
+                    <p><strong>所屬洲別：</strong>${country.region}</p>
+                `;
+                grid.appendChild(card);
+            });
+            
+            if(data.length === 0) {
+                grid.innerHTML = '<p class="loading">找不到符合的國家或首都 😢</p>';
+            }
+        }
+
+        // 搜尋過濾功能
+        function filterData() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filteredData = countriesData.filter(country => {
+                if(!country.capital) return false;
+                
+                const nameZh = country.translations.zho ? country.translations.zho.common : '';
+                const nameEn = country.name.common.toLowerCase();
+                const capital = country.capital[0].toLowerCase();
+                
+                return nameZh.includes(searchTerm) || nameEn.includes(searchTerm) || capital.includes(searchTerm);
+            });
+            displayData(filteredData);
+        }
+    </script>
+</body>
+</html>
